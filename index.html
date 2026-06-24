@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Counter-Analysis — The DSP Platform Bet</title>
+<style>
+  :root{
+    --void:#0a0e14;--void-2:#0f141d;--line:#243043;
+    --ink:#e8edf4;--ink-dim:#9aa7ba;--ink-faint:#5d6b80;
+    --signal:#5ad1c4;--signal-soft:#2a6b67;
+    --warn:#e0a96d;--danger:#e07a9d;--ok:#8fd178;--violet:#9d8df1;
+    --grid:rgba(224,122,157,0.06);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--void);color:var(--ink);font-family:"Helvetica Neue",Arial,sans-serif;font-weight:300;line-height:1.62;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 32px}
+
+  .eyebrow{font-size:11px;letter-spacing:.42em;text-transform:uppercase;color:var(--danger);font-weight:400}
+  h1{font-family:Georgia,serif;font-weight:400;font-size:clamp(36px,5.4vw,68px);line-height:1.05;letter-spacing:-.01em;margin:.3em 0}
+  h2{font-family:Georgia,serif;font-weight:400;font-size:clamp(25px,3.2vw,38px);line-height:1.14;letter-spacing:-.01em}
+  h3{font-size:14px;letter-spacing:.16em;text-transform:uppercase;font-weight:400;color:var(--ink-dim)}
+  p{color:var(--ink-dim);font-size:16.5px;max-width:66ch}
+  strong{color:var(--ink);font-weight:400}
+  em{color:var(--signal);font-style:normal}
+  .red{color:var(--danger);font-style:normal}
+
+  .hero{min-height:82vh;display:flex;flex-direction:column;justify-content:center;position:relative;border-bottom:1px solid var(--line);
+    background:radial-gradient(ellipse 60% 50% at 70% 45%, rgba(224,122,157,0.09), transparent 62%)}
+  .hero .grid-bg{position:absolute;inset:0;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:46px 46px;mask-image:radial-gradient(ellipse 80% 80% at 60% 50%,#000,transparent 75%);-webkit-mask-image:radial-gradient(ellipse 80% 80% at 60% 50%,#000,transparent 75%)}
+  .hero .wrap{position:relative;z-index:2}
+  .hero h1{max-width:17ch}
+  .hero .lede{font-size:18.5px;max-width:60ch;margin-top:24px}
+  .hero .meta{margin-top:46px;display:flex;gap:36px;flex-wrap:wrap;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint)}
+  .hero .meta b{display:block;color:var(--ink);font-size:13px;letter-spacing:.03em;text-transform:none;margin-top:5px;font-weight:400}
+
+  section{padding:96px 0;border-bottom:1px solid var(--line)}
+  .sec-head{display:flex;gap:18px;align-items:baseline;margin-bottom:14px}
+  .sec-head .num{font-family:Georgia,serif;font-size:15px;color:var(--danger);font-style:italic}
+  .sec-intro{margin:22px 0 50px;max-width:66ch;font-size:17px}
+
+  /* hypothesis attack blocks */
+  .hyp{border:1px solid var(--line);border-radius:3px;margin-bottom:26px;overflow:hidden}
+  .hyp .claim{background:var(--void-2);padding:22px 28px;border-left:3px solid var(--signal-soft)}
+  .hyp .claim .lbl{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--signal);margin-bottom:8px}
+  .hyp .claim .txt{font-family:Georgia,serif;font-size:18px;color:var(--ink);font-style:italic;max-width:none}
+  .hyp .attack{background:rgba(224,122,157,.04);padding:24px 28px;border-left:3px solid var(--danger)}
+  .hyp .attack .lbl{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--danger);margin-bottom:10px}
+  .hyp .attack p{font-size:15px;max-width:none}
+  .hyp .attack p+p{margin-top:12px}
+  .verdict{display:inline-block;margin-top:14px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;padding:4px 12px;border-radius:30px;border:1px solid var(--danger);color:var(--danger)}
+  .verdict.partial{border-color:var(--warn);color:var(--warn)}
+
+  .fig{background:var(--void-2);border:1px solid var(--line);border-radius:3px;padding:32px;margin:8px 0}
+  .fig figcaption{font-size:13px;color:var(--ink-faint);margin-top:18px;text-align:center;letter-spacing:.02em}
+
+  .scen{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:8px}
+  .sc{background:var(--void-2);padding:30px 28px}
+  .sc .name{font-family:Georgia,serif;font-size:21px;color:var(--ink);margin-bottom:4px;letter-spacing:-.01em}
+  .sc .prob{font-size:12px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:14px}
+  .sc.bull .prob{color:var(--ok)}
+  .sc.base .prob{color:var(--signal)}
+  .sc.grind .prob{color:var(--warn)}
+  .sc.bear .prob{color:var(--danger)}
+  .sc p{font-size:14px;max-width:none}
+  .sc .tell{margin-top:14px;font-size:13px;color:var(--ink-faint);border-top:1px solid var(--line);padding-top:12px}
+  .sc .tell b{color:var(--ink-dim);font-weight:400}
+
+  .alt{border:1px solid var(--line);border-radius:3px;background:var(--void-2);padding:26px 30px;margin-bottom:18px}
+  .alt h4{font-family:Georgia,serif;font-weight:400;font-size:20px;margin-bottom:8px;letter-spacing:-.01em}
+  .alt .tagline{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--violet);margin-bottom:12px}
+  .alt p{font-size:14.5px;max-width:none}
+
+  ul.clean{list-style:none;margin-top:14px}
+  ul.clean li{font-size:14.5px;color:var(--ink-dim);padding:8px 0 8px 24px;position:relative;max-width:70ch}
+  ul.clean li::before{content:"→";position:absolute;left:0;color:var(--danger)}
+
+  .pull{padding:90px 0;border-bottom:1px solid var(--line);background:radial-gradient(ellipse 60% 70% at 50% 50%,rgba(224,122,157,.05),transparent 70%)}
+  .pull blockquote{font-family:Georgia,serif;font-size:clamp(23px,3.4vw,38px);line-height:1.3;max-width:24ch;margin:0 auto;text-align:center;color:var(--ink);font-style:italic;letter-spacing:-.01em}
+  .pull blockquote b{color:var(--danger);font-style:normal;font-weight:400}
+
+  footer{padding:60px 0 90px}
+  .caveat{font-size:12.5px;color:var(--ink-faint);max-width:74ch;line-height:1.7;border-left:2px solid var(--line);padding-left:20px}
+
+  .reveal{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s ease}
+  .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}}
+  @media(max-width:820px){.scen{grid-template-columns:1fr}section{padding:68px 0}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="grid-bg"></div>
+  <div class="wrap">
+    <div class="eyebrow reveal in">Counter-Analysis · Red-Team · Confidential</div>
+    <h1 class="reveal in">The case against<br>our own case.</h1>
+    <p class="lede reveal in">The strategy brief argued 4DSOUND's position well. This document attacks it — stress-testing the four load-bearing hypotheses, then asking what an owned DSP platform for streaming, education, and community actually does to the competitive logic. Some of it strengthens the thesis. Some of it quietly inverts it.</p>
+    <div class="meta reveal in">
+      <div>Companion to<b>Field Around Us · rev. 2</b></div>
+      <div>Method<b>Hypothesis attack + scenario modelling</b></div>
+      <div>Stance<b>Adversarial by design</b></div>
+    </div>
+  </div>
+</header>
+
+<!-- 01 ATTACK THE HYPOTHESES -->
+<section>
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="num">01</span><h2>Four hypotheses, four attacks</h2></div>
+    <p class="sec-intro reveal">The rev. 2 report rests on four claims. Each sounded reasonable in an advocacy frame. Here is the strongest case <span class="red">against</span> each — the version a skeptical investor or a competitor's strategist would press.</p>
+
+    <div class="hyp reveal">
+      <div class="claim"><div class="lbl">Hypothesis 1 · the moat</div><div class="txt">"Vertical integration — owning the engine, hardware, install, and content — is a defensible moat no single rival can cross."</div></div>
+      <div class="attack">
+        <div class="lbl">Counter</div>
+        <p>Vertical integration is a moat only if each layer is itself hard to replicate. Three of the five aren't owned at all: the hardware is a <strong>Bloomline dealership</strong> (a reseller relationship, terminable), the amps are off-the-shelf Sonible, the interfaces are RME. 4DSOUND owns the engine and the content — everything else is assembled. "Vertical integration" of resold parts is a systems-integrator business, and integrators historically earn thin, contestable margins because the barrier is project execution, not proprietary technology.</p>
+        <p>Worse: integration is a moat <em>and</em> a ceiling. It ties revenue to bespoke, labour-heavy installs that don't scale the way the network story implies. Each node needs acoustic design, on-site commissioning, and a preferred subcontractor. That's a consulting business wearing a platform's clothes.</p>
+        <span class="verdict partial">Verdict: half-true — the engine moats, the assembly doesn't</span>
+      </div>
+    </div>
+
+    <div class="hyp reveal">
+      <div class="claim"><div class="lbl">Hypothesis 2 · network effects</div><div class="txt">"Value compounds via Metcalfe/Reed network effects — each install is a node that makes the next more valuable."</div></div>
+      <div class="attack">
+        <div class="lbl">Counter</div>
+        <p>Metcalfe's law requires nodes that actually <strong>interconnect and transact</strong>. A 4DSOUND install in a Paris cinema and one in a Dubai spa don't form a network in any Metcalfe sense — they share a renderer and possibly a catalogue, but the cinema's audience gains nothing from the spa existing. This is a <span class="red">shared-platform effect</span> (economies of scale in content and tooling), not a network effect. The distinction matters: shared-platform advantages are real but linear and far weaker than the quadratic value the framework implies.</p>
+        <p>True network value would require something the model doesn't yet have: a reason for nodes to exchange — live multi-venue streaming, a creator marketplace where content sold into one node funds another, shared audiences. <strong>Absent that connective tissue, "network density" is just a customer count with a flattering name.</strong> This is precisely the gap a DSP/streaming platform would have to fill to make the network claim real — see §03.</p>
+        <span class="verdict">Verdict: overstated — it's a platform effect, not a network effect (yet)</span>
+      </div>
+    </div>
+
+    <div class="hyp reveal">
+      <div class="claim"><div class="lbl">Hypothesis 3 · the engine</div><div class="txt">"The owned 4DSOUND Engine is the layer competitors approximate but can't open — our durable IP."</div></div>
+      <div class="attack">
+        <div class="lbl">Counter</div>
+        <p>The spatial DSP layer is one of the <strong>most commoditised, most given-away</strong> parts of audio. Google open-sourced Resonance Audio — an entire optimised spatial-DSP library, HRTFs, convolvers, royalty-free — years ago. Android 13+ ships a system-level spatializer. A long tail of academic frameworks (IRCAM Spat, SoundScape Renderer, SAF, Steam Audio) exists free. The renderer is not where scarcity lives.</p>
+        <p>4DSOUND's engine is differentiated by <em>craft and workflow</em> — the artist-facing instrument, the live-performance latency, the integration polish — not by algorithmic secrets a rival couldn't match. That's a real advantage, but it's an <span class="red">execution lead, not a patent moat</span>, and execution leads erode as the category matures and tooling democratises. Deploying it as a public DSP platform (§03) exposes it directly to this free competition.</p>
+        <span class="verdict">Verdict: weakest hypothesis — the moat is workflow, not the DSP itself</span>
+      </div>
+    </div>
+
+    <div class="hyp reveal">
+      <div class="claim"><div class="lbl">Hypothesis 4 · wellness whitespace</div><div class="txt">"Wellness &amp; longevity is ours to take — the incumbents are structurally unequipped for sweet-spot-free, embodied sound."</div></div>
+      <div class="attack">
+        <div class="lbl">Counter</div>
+        <p>"Structurally unequipped" confuses <strong>product fit with go-to-market fit</strong>. The wellness/longevity buyer is not won by superior physics — it's won by clinical credibility, procurement relationships, and an evidence base. 4DSOUND has none of those in the medical-wellness channel. The actual competitors there aren't d&amp;b or L-Acoustics; they're sound-healing incumbents, haptic-furniture vendors (already embedded in spas), and wellness-tech integrators with the relationships.</p>
+        <p>The "science-backed" framing is also a liability: longevity clinics demand <em>actual</em> evidence. 4DSOUND has artistic credibility, not peer-reviewed therapeutic outcomes. Entering as "immersive art for spas" risks being filed under amenity, not therapy — which caps pricing at the experiential band, not the clinical one. <strong>The whitespace may be empty because the buyers don't want what we currently are.</strong></p>
+        <span class="verdict partial">Verdict: real opportunity, wrong reason — fit is GTM, not physics</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 02 FRAGILITY RANKING -->
+<section>
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="num">02</span><h2>Which assumptions break first</h2></div>
+    <p class="sec-intro reveal">Not all four hypotheses carry equal weight. Ranked by how load-bearing they are against how fragile they are, the danger zone is the top-right: claims the whole strategy leans on that also fall apart under scrutiny.</p>
+    <figure class="fig reveal">
+      <div id="fragility"></div>
+      <figcaption>Load-bearing (how much the strategy depends on it) × fragility (how easily it breaks). Top-right = address first.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 03 THE DSP PLATFORM BET -->
+<section>
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="num">03</span><h2>The DSP platform bet, examined</h2></div>
+    <p class="sec-intro reveal">Now the new variable. Suppose 4DSOUND deploys an <em>owned DSP platform</em> — a renderer + tooling layer pushed out for streaming, education, and community, beyond bespoke installs. The report's instinct would treat this as pure upside: more nodes, more creators, more network. The counter-case is that it cuts three ways at once, and two of them are dangerous.</p>
+
+    <div class="alt reveal">
+      <h4>What it could fix</h4>
+      <div class="tagline">The bull mechanism</div>
+      <p>It's the missing connective tissue from Hypothesis 2. A streaming layer lets content produced for one node play across many; an education tier manufactures the creator base; a community turns isolated installs into an actual two-sided market (creators ↔ venues ↔ audiences). <strong>This is the only path that converts the "platform effect" into a genuine network effect</strong> — and the only thing that makes the Metcalfe framing honest. If it works, the rev. 2 thesis stops being aspirational.</p>
+    </div>
+
+    <div class="alt reveal">
+      <h4>What it exposes</h4>
+      <div class="tagline">The bear mechanism</div>
+      <p>A bespoke-install engine is shielded from commodity DSP because it's sold as part of a €200k room, not as software on its merits. <span class="red">Push it out as a standalone platform and you strip that shield off.</span> Now the 4DSOUND renderer competes head-to-head with free Resonance Audio, the Android spatializer, Dolby's ubiquity, and SPAT Revolution at €19/month — on a battlefield where 4DSOUND has no distribution, no install base in headphones, and no platform leverage. The thing that's safe as a component becomes exposed as a product.</p>
+    </div>
+
+    <div class="alt reveal">
+      <h4>What it costs</h4>
+      <div class="tagline">The dilution mechanism</div>
+      <p>Streaming, education, and community are <strong>three different companies</strong> with three different muscles — consumer infra and rights/royalties; curriculum and accreditation; community management and moderation. None is the install-and-content business 4DSOUND is good at. A small company opening three new fronts while defending a bespoke-systems business is the classic way focus — the actual scarce resource — gets spent into nothing. The €150k–400k install pipeline is what funds everything; starving it to chase a platform is the failure mode.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 04 FOUR SCENARIOS -->
+<section>
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="num">04</span><h2>Four ways this resolves</h2></div>
+    <p class="sec-intro reveal">Mapping the DSP-platform bet across two axes that actually decide its fate: whether the platform achieves real creator/content density (horizontal), and whether the core install business holds while it's attempted (vertical). Each quadrant is a different company in five years.</p>
+    <figure class="fig reveal">
+      <div id="scenmap"></div>
+      <figcaption>The DSP-platform bet: platform traction × core-business resilience.</figcaption>
+    </figure>
+
+    <div class="scen reveal" style="margin-top:30px">
+      <div class="sc bull">
+        <div class="name">The Network Is Real</div>
+        <div class="prob">Bull · platform catches, core holds</div>
+        <p>Education manufactures creators; streaming connects nodes; community compounds. The Metcalfe claim becomes true and 4DSOUND is the spatial-sound platform, not a vendor. Install revenue funds the climb. EV re-rates from project-multiple to platform-multiple.</p>
+        <div class="tell"><b>Early tell:</b> creators producing content that sells <em>across</em> nodes within 18 months, unprompted.</div>
+      </div>
+      <div class="sc grind">
+        <div class="name">Two Businesses, One Team</div>
+        <div class="prob">Grind · platform catches, core strains</div>
+        <p>The platform gains creators but pulls focus and capital from installs; the bespoke pipeline slows. Net growth, but margin compression and organisational strain. Viable only with outside capital to run both — exactly the financing the framework's "low debt / high ROIC" goals resist.</p>
+        <div class="tell"><b>Early tell:</b> install cycle times lengthening as platform headcount grows.</div>
+      </div>
+      <div class="sc base">
+        <div class="name">Component, Not Product</div>
+        <div class="prob">Base · platform stalls, core holds</div>
+        <p>The platform fails to differentiate against free/cheap DSP and quietly recedes to being the engine <em>inside</em> installs — where it was always safe. No harm if the bet was cheap and time-boxed; real harm if it consumed years and goodwill. The honest default outcome.</p>
+        <div class="tell"><b>Early tell:</b> standalone sign-ups flat while install demand stays healthy.</div>
+      </div>
+      <div class="sc bear">
+        <div class="name">Stripped and Stalled</div>
+        <div class="prob">Bear · platform stalls, core erodes</div>
+        <p>The platform exposes the engine to commodity competition <em>and</em> distracts from installs, while an incumbent (d&amp;b, L-Acoustics) moves on the cultural-install base. 4DSOUND loses the protected niche without gaining the platform. The scenario the report's optimism is blind to.</p>
+        <div class="tell"><b>Early tell:</b> an incumbent announces an object-based "experience" install product into museums.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="pull"><div class="wrap"><blockquote>The install is the moat. The platform is a <b>bet against</b> the moat — make sure it's a hedge, not a trade.</blockquote></div></div>
+
+<!-- 05 SO WHAT -->
+<section>
+  <div class="wrap">
+    <div class="sec-head reveal"><span class="num">05</span><h2>What survives the critique</h2></div>
+    <p class="sec-intro reveal">The point of a red-team isn't to kill the strategy — it's to find the version that's still standing after the attack. Here's what holds.</p>
+    <ul class="clean reveal">
+      <li><strong>The install + content business is the genuinely defensible core.</strong> Not because of vertical integration as a slogan, but because bespoke execution + owned catalogue is hard to copy and shielded from commodity DSP. Protect it as the crown jewel; don't starve it.</li>
+      <li><strong>The DSP platform should be framed as a hedge, not a pivot.</strong> Time-box it, cap the spend, and judge it on one question only: does it create cross-node content flow within ~18 months? If yes, it's the network the thesis needs. If no, fold it back into the engine and lose nothing.</li>
+      <li><strong>Sequence, don't parallelise.</strong> Streaming, education, and community are three companies. Pick the one that most directly feeds the install pipeline — almost certainly <em>education</em>, which manufactures both creators and future buyers — and prove it before touching the other two.</li>
+      <li><strong>Re-underwrite wellness on GTM, not physics.</strong> The opportunity may be real, but win it with a clinical-evidence partner and a wellness-channel relationship, not a better dispersion pattern. If that partnership isn't available, wellness is a Horizon-2 maybe, not a frontier to plant a flag on now.</li>
+      <li><strong>Name the real competitor.</strong> It isn't d&amp;b on speaker count. It's commodity/free DSP from below (Google, Android, Dolby) and incumbents drifting into installs from above. The DSP-platform move walks toward the first threat — do it with eyes open.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <h3 style="margin-bottom:18px">Method &amp; caveats</h3>
+    <p class="caveat">This is a deliberately adversarial companion to the rev. 2 strategy brief — its job is to argue the other side, not to give a balanced verdict, so it over-weights downside by design. Claims about commodity/open-source spatial DSP (Resonance Audio, Android spatializer, academic frameworks) are drawn from public sources. The four-scenario model and fragility ranking are analytical constructs, not forecasts; the axis placements are judgement calls meant to structure debate, not measured data. Internal figures referenced (deal bands, the SONOSPACE framework) are 4DSOUND's own and treated as authoritative. Use this alongside the advocacy report, not instead of it — the truth is somewhere in the argument between them.</p>
+  </div>
+</footer>
+
+<script>
+const io=new IntersectionObserver((es)=>{es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.08});
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+const NS="http://www.w3.org/2000/svg";
+function cv(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()||v}
+
+/* ---- fragility 2x2 ---- */
+(function(){
+  const el=document.getElementById('fragility');const W=940,H=520,pad=70;
+  const s=document.createElementNS(NS,"svg");s.setAttribute("viewBox",`0 0 ${W} ${H}`);s.setAttribute("width","100%");s.style.display="block";
+  const X=v=>pad+v*(W-2*pad),Y=v=>H-pad-v*(H-2*pad);
+  // quadrant shading (danger top-right)
+  let dz=document.createElementNS(NS,"rect");dz.setAttribute("x",X(0.5));dz.setAttribute("y",Y(1));dz.setAttribute("width",X(1)-X(0.5));dz.setAttribute("height",Y(0.5)-Y(1));dz.setAttribute("fill","rgba(224,122,157,0.07)");s.appendChild(dz);
+  for(let i=0;i<=2;i++){let l=document.createElementNS(NS,"line");l.setAttribute("x1",X(i/2));l.setAttribute("x2",X(i/2));l.setAttribute("y1",Y(0));l.setAttribute("y2",Y(1));l.setAttribute("stroke","rgba(255,255,255,0.06)");s.appendChild(l);let m=document.createElementNS(NS,"line");m.setAttribute("x1",X(0));m.setAttribute("x2",X(1));m.setAttribute("y1",Y(i/2));m.setAttribute("y2",Y(i/2));m.setAttribute("stroke","rgba(255,255,255,0.06)");s.appendChild(m);}
+  function t(x,y,str,fill,size,anc,it,sp){let e=document.createElementNS(NS,"text");e.setAttribute("x",x);e.setAttribute("y",y);e.setAttribute("fill",fill);e.setAttribute("font-size",size);e.setAttribute("text-anchor",anc||"start");e.setAttribute("font-family",it?"Georgia,serif":"Helvetica Neue,Arial");if(it)e.setAttribute("font-style","italic");if(sp)e.setAttribute("letter-spacing",sp);e.textContent=str;s.appendChild(e);return e;}
+  t(X(0.5),H-22,"FRAGILITY  →  (how easily it breaks)",cv('--ink-faint'),"12","middle",false,".14em");
+  let yl=t(26,Y(0.5),"LOAD-BEARING  →",cv('--ink-faint'),"12","middle",false,".14em");yl.setAttribute("transform",`rotate(-90 26 ${Y(0.5)})`);
+  t(X(0.97),Y(0.97),"address first",cv('--danger'),"12","end",true);
+  // points: [fragility, load, label, color]
+  const pts=[
+    [0.30,0.85,"H1 · Vertical-integration moat",cv('--warn')],
+    [0.80,0.92,"H2 · Network effects",cv('--danger')],
+    [0.88,0.70,"H3 · Engine as IP moat",cv('--danger')],
+    [0.55,0.55,"H4 · Wellness whitespace",cv('--warn')],
+  ];
+  pts.forEach((p,i)=>{
+    let c=document.createElementNS(NS,"circle");c.setAttribute("cx",X(p[0]));c.setAttribute("cy",Y(p[1]));c.setAttribute("r",0);c.setAttribute("fill",p[3]);c.setAttribute("opacity","0.9");c.style.transition=`r .6s cubic-bezier(.2,.8,.2,1) ${.2+i*.12}s`;s.appendChild(c);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>c.setAttribute("r",10)));
+    let lab=t(X(p[0]),Y(p[1])-18,p[2],cv('--ink'),"13","middle");lab.style.opacity=0;lab.style.transition=`opacity .5s ${.45+i*.12}s`;requestAnimationFrame(()=>requestAnimationFrame(()=>lab.style.opacity=1));
+  });
+  el.appendChild(s);
+})();
+
+/* ---- scenario 2x2 ---- */
+(function(){
+  const el=document.getElementById('scenmap');const W=940,H=520,pad=72;
+  const s=document.createElementNS(NS,"svg");s.setAttribute("viewBox",`0 0 ${W} ${H}`);s.setAttribute("width","100%");s.style.display="block";
+  const X=v=>pad+v*(W-2*pad),Y=v=>H-pad-v*(H-2*pad);
+  const quads=[[0,0.5,cv('--danger'),0.06],[0.5,0.5,cv('--ok'),0.06],[0,0,cv('--rose'),0.0],[0.5,0,cv('--warn'),0.05]];
+  // shade bull (top-right) and bear (top-left)
+  function shade(x0,y1,x1,y0,c,o){let r=document.createElementNS(NS,"rect");r.setAttribute("x",X(x0));r.setAttribute("y",Y(y1));r.setAttribute("width",X(x1)-X(x0));r.setAttribute("height",Y(y0)-Y(y1));r.setAttribute("fill",c);r.setAttribute("opacity",o);s.appendChild(r);}
+  shade(0.5,1,1,0.5,cv('--ok'),0.07);     // bull
+  shade(0,1,0.5,0.5,cv('--danger'),0.07);  // bear
+  shade(0,0.5,0.5,0,cv('--signal'),0.04);  // base
+  shade(0.5,0.5,1,0,cv('--warn'),0.05);    // grind
+  let ax=document.createElementNS(NS,"line");ax.setAttribute("x1",X(0.5));ax.setAttribute("x2",X(0.5));ax.setAttribute("y1",Y(0));ax.setAttribute("y2",Y(1));ax.setAttribute("stroke","rgba(255,255,255,0.12)");s.appendChild(ax);
+  let ay=document.createElementNS(NS,"line");ay.setAttribute("x1",X(0));ay.setAttribute("x2",X(1));ay.setAttribute("y1",Y(0.5));ay.setAttribute("y2",Y(0.5));ay.setAttribute("stroke","rgba(255,255,255,0.12)");s.appendChild(ay);
+  function t(x,y,str,fill,size,anc,it,sp){let e=document.createElementNS(NS,"text");e.setAttribute("x",x);e.setAttribute("y",y);e.setAttribute("fill",fill);e.setAttribute("font-size",size);e.setAttribute("text-anchor",anc||"start");e.setAttribute("font-family",it?"Georgia,serif":"Helvetica Neue,Arial");if(it)e.setAttribute("font-style","italic");if(sp)e.setAttribute("letter-spacing",sp);e.textContent=str;s.appendChild(e);return e;}
+  t(X(0.5),H-20,"PLATFORM TRACTION  →  (real creator/content density)",cv('--ink-faint'),"12","middle",false,".12em");
+  let yl=t(24,Y(0.5),"CORE BUSINESS HOLDS  →",cv('--ink-faint'),"12","middle",false,".12em");yl.setAttribute("transform",`rotate(-90 24 ${Y(0.5)})`);
+  // labels per quadrant
+  const labs=[[0.25,0.78,"Stripped & Stalled",cv('--danger')],[0.75,0.78,"The Network Is Real",cv('--ok')],[0.25,0.25,"Component, Not Product",cv('--signal')],[0.75,0.25,"Two Businesses, One Team",cv('--warn')]];
+  labs.forEach((p,i)=>{let e=t(X(p[0]),Y(p[1]),p[2],p[3],"15","middle",true);e.style.opacity=0;e.style.transition=`opacity .6s ${.2+i*.12}s`;requestAnimationFrame(()=>requestAnimationFrame(()=>e.style.opacity=1));});
+  // place a "you start here / default drift" marker at center-low
+  let dot=document.createElementNS(NS,"circle");dot.setAttribute("cx",X(0.5));dot.setAttribute("cy",Y(0.5));dot.setAttribute("r",5);dot.setAttribute("fill",cv('--ink'));s.appendChild(dot);
+  t(X(0.5),Y(0.5)+22,"decision point",cv('--ink-dim'),"11","middle",true);
+  el.appendChild(s);
+})();
+</script>
+</body>
+</html>
